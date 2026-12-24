@@ -1,0 +1,36 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny everything
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 80 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function isAdmin() {
+      return request.auth != null
+        && firestore.exists(/databases/ai-studio-da01b7c3-c825-4d96-bebb-1d0db30a32e7/documents/admins/$(request.auth.uid));
+    }
+
+    function isWeddingActive(slug) {
+      return firestore.exists(/databases/ai-studio-da01b7c3-c825-4d96-bebb-1d0db30a32e7/documents/weddings/$(slug))
+        && firestore.get(/databases/ai-studio-da01b7c3-c825-4d96-bebb-1d0db30a32e7/documents/weddings/$(slug)).data.isActive == true;
+    }
+
+    // Wedding song storage path: weddings/{slug}/{fileName}
+    // Guests may ONLY stream/get the song when the wedding is active.
+    // Listing, uploading, replacing, and deleting are strictly admin-only.
+    match /weddings/{slug}/{fileName} {
+      allow get: if isValidSlug(slug) && (isWeddingActive(slug) || isAdmin());
+      allow list: if isValidSlug(slug) && isAdmin();
+      allow create, update: if isValidSlug(slug)
+        && isAdmin()
+        && request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('^audio/.*$');
+      allow delete: if isValidSlug(slug) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,160 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 80 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isSafeOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https?://.+'));
+    }
+
+    function isSafeOptionalHttpsUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (val == '' || val.matches('^https://.+'));
+    }
+
+    function hasExactWeddingKeys(data) {
+      let allowed = [
+        'slug',
+        'brideName',
+        'groomName',
+        'eventDateTime',
+        'verseRef',
+        'verseText',
+        'prayerText',
+        'loveText',
+        'venueName',
+        'venueAddress',
+        'mapUrl',
+        'mapEmbedUrl',
+        'whatsappNumber',
+        'rsvpMessage',
+        'closingText',
+        'musicUrl',
+        'musicPath',
+        'musicFileName',
+        'isActive',
+        'ownerUid',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(allowed) && data.keys().hasOnly(allowed);
+    }
+
+    function isValidWedding(data) {
+      return hasExactWeddingKeys(data)
+        && isValidSlug(data.slug)
+        && data.brideName is string && data.brideName.size() >= 1 && data.brideName.size() <= 80
+        && data.groomName is string && data.groomName.size() >= 1 && data.groomName.size() <= 80
+        && data.eventDateTime is string && data.eventDateTime.size() == 16 && data.eventDateTime.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$')
+        && data.verseRef is string && data.verseRef.size() >= 1 && data.verseRef.size() <= 60
+        && data.verseText is string && data.verseText.size() >= 1 && data.verseText.size() <= 500
+        && data.prayerText is string && data.prayerText.size() >= 1 && data.prayerText.size() <= 400
+        && data.loveText is string && data.loveText.size() >= 1 && data.loveText.size() <= 800
+        && data.venueName is string && data.venueName.size() >= 1 && data.venueName.size() <= 160
+        && data.venueAddress is string && data.venueAddress.size() >= 1 && data.venueAddress.size() <= 300
+        && isSafeOptionalUrl(data.mapUrl, 800)
+        && isSafeOptionalHttpsUrl(data.mapEmbedUrl, 1200)
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 25 && data.whatsappNumber.matches('^[0-9+\\s\\-]{0,25}$')
+        && data.rsvpMessage is string && data.rsvpMessage.size() <= 400
+        && data.closingText is string && data.closingText.size() >= 1 && data.closingText.size() <= 500
+        && isSafeOptionalHttpsUrl(data.musicUrl, 1200)
+        && data.musicPath is string && data.musicPath.size() <= 300
+        && data.musicFileName is string && data.musicFileName.size() <= 200
+        && data.isActive is bool
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Admin UID registry (managed solely in Firebase Console)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+
+    // Weddings collection
+    match /weddings/{slug} {
+      // Guests can only get an active wedding by exact slug; admins can get any wedding
+      allow get: if isValidSlug(slug) && ((resource != null && resource.data.isActive == true) || isAdmin());
+
+      // Only admin can list all weddings
+      allow list: if isAdmin();
+
+      // Only admin can create a valid wedding with server timestamps and matching slug/owner
+      allow create: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidWedding(incoming())
+        && incoming().slug == slug
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().musicPath == '' || incoming().musicPath.matches('^weddings/' + slug + '/.+$'))
+        && isAdmin();
+
+      // Only admin can update; immutable keys protected; action-based affectedKeys allowlists
+      allow update: if isSignedIn()
+        && isValidSlug(slug)
+        && isValidWedding(incoming())
+        && incoming().slug == existing().slug
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (incoming().musicPath == '' || incoming().musicPath.matches('^weddings/' + slug + '/.+$'))
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['musicUrl', 'musicPath', 'musicFileName', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'brideName',
+            'groomName',
+            'eventDateTime',
+            'verseRef',
+            'verseText',
+            'prayerText',
+            'loveText',
+            'venueName',
+            'venueAddress',
+            'mapUrl',
+            'mapEmbedUrl',
+            'whatsappNumber',
+            'rsvpMessage',
+            'closingText',
+            'musicUrl',
+            'musicPath',
+            'musicFileName',
+            'isActive',
+            'updatedAt'
+          ])
+        );
+
+      // Only admin can delete
+      allow delete: if isSignedIn() && isValidSlug(slug) && isAdmin();
+    }
+  }
+}

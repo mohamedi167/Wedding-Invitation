@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "Wedding": {
+      "title": "Wedding",
+      "description": "A single wedding invitation record addressed by a unique English slug.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "Unique English URL slug ending with 4 random alphanumeric characters."
+        },
+        "brideName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Bride display name."
+        },
+        "groomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Groom display name."
+        },
+        "eventDateTime": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 16,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+          "description": "Wedding date and time in Africa/Cairo local format (YYYY-MM-DDTHH:mm)."
+        },
+        "verseRef": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Quranic verse reference."
+        },
+        "verseText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Quranic verse text."
+        },
+        "prayerText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400,
+          "description": "Wedding prayer text."
+        },
+        "loveText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800,
+          "description": "Romantic message text."
+        },
+        "venueName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Wedding hall or venue name."
+        },
+        "venueAddress": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Venue address text."
+        },
+        "mapUrl": {
+          "type": "string",
+          "maxLength": 800,
+          "description": "External Google Maps location link (http/https or empty)."
+        },
+        "mapEmbedUrl": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Optional Google Maps embed iframe URL (https only or empty)."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "maxLength": 25,
+          "pattern": "^[0-9+\\s\\-]{0,25}$",
+          "description": "WhatsApp phone number for RSVP confirmation."
+        },
+        "rsvpMessage": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Prefilled WhatsApp RSVP message."
+        },
+        "closingText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Closing gratitude message."
+        },
+        "musicUrl": {
+          "type": "string",
+          "maxLength": 1200,
+          "description": "Firebase Storage download URL for the wedding song."
+        },
+        "musicPath": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Firebase Storage object path inside weddings/{slug}/."
+        },
+        "musicFileName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Original display filename of the uploaded song."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether guests can view this invitation."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin UID that created this record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification."
+        }
+      },
+      "required": [
+        "slug",
+        "brideName",
+        "groomName",
+        "eventDateTime",
+        "verseRef",
+        "verseText",
+        "prayerText",
+        "loveText",
+        "venueName",
+        "venueAddress",
+        "mapUrl",
+        "mapEmbedUrl",
+        "whatsappNumber",
+        "rsvpMessage",
+        "closingText",
+        "musicUrl",
+        "musicPath",
+        "musicFileName",
+        "isActive",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "UID allowlist document provisioned manually in Firebase Console to authorize admin access.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "description": "Administrator role marker."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when admin entry was created."
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/weddings/{slug}": {
+      "schema": { "$ref": "#/entities/Wedding" },
+      "description": "Wedding invitation records; guests can get active docs by slug, admins can list/write/delete."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Admin UID registry managed strictly via Firebase Console; users can only check their own UID doc."
+    }
+  }
+}

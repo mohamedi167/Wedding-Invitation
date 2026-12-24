@@ -1,0 +1,6 @@
+{
+  "name": "Wedding Invitation",
+  "description": "منصة دعوات زفاف فاخرة بالعربية مع ظرف تفاعلي بختم البصمة ولوحة تحكم منفصلة للأدمن.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
